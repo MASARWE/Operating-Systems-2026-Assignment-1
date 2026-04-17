@@ -314,22 +314,22 @@ sys_co_yield(void)
   // CASE 1 : TARGET WAITING FOR ME ALREADY
   if (target_waiting_for_me(target, cur))
   {
-    // printf("target waiting for me already\n");
     wake_target_with_value(target, value);
     // switch to target directly
     mycpu()->proc = target;
-
-
     co_handoff(cur, target);
-    
-    // release(&cur->lock);
-    // // push_off(); // disable interrupts to avoid deadlock in yield
-    // if (!holding(&target->lock))
-    //   panic("sys_co_yield: target lock not held before swtch");
-    // swtch(&cur->context, &target->context);
   }
+  // else if (target->state == RUNNABLE)
+  // {
+  //   mycpu()->proc = target;
+  //   release(&cur->lock);
+  //   int intena = mycpu()->intena;
+  //   swtch(&cur->context, &target->context);
+  //   mycpu()->intena = intena;
+  // }
   else
   {
+
     // CASE 2 : TARGET NOT READY YET, SLEEP UNTIL TARGET YIELDS TO ME LATER
     release(&target->lock);
     sched(); // returns with cur->lock still held

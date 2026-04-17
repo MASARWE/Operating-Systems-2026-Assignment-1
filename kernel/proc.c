@@ -706,8 +706,7 @@ void procdump(void)
   }
 }
 
-void
-co_handoff(struct proc *from, struct proc *to)
+void co_handoff(struct proc *from, struct proc *to)
 {
   struct cpu *c = mycpu();
 
@@ -724,6 +723,16 @@ co_handoff(struct proc *from, struct proc *to)
 
   c->proc = to;
   release(&from->lock);
-  push_off(); 
+  int intena = mycpu()->intena;
+
+  // printf("co_handoff: cpu=%d from pid=%d name=%s to pid=%d name=%s\n noff=%d\n",
+  //        cpuid(), from->pid, from->name, to->pid, to->name, mycpu()->noff);
+  // push_off();
+  // printf("co_handoff: cpu=%d to pid=%d name=%s noff=%d\n",
+  //       cpuid(), to->pid, to->name, mycpu()->noff);
   swtch(&from->context, &to->context);
+  mycpu()->intena = intena;
+
+  // printf("co_handoff: cpu=%d back to pid=%d name=%s noff=%d\n",
+  //        cpuid(), from->pid, from->name, mycpu()->noff);
 }
