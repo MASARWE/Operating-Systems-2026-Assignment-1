@@ -272,7 +272,7 @@ static void
 wake_target_with_value(struct proc *target, int value)
 {
   target->trapframe->a0 = value;
-  target->state = RUNNING; // RUNNABLE;
+  target->state = RUNNING;
 }
 
 uint64
@@ -315,18 +315,9 @@ sys_co_yield(void)
   if (target_waiting_for_me(target, cur))
   {
     wake_target_with_value(target, value);
-    // switch to target directly
     mycpu()->proc = target;
     co_handoff(cur, target);
   }
-  // else if (target->state == RUNNABLE)
-  // {
-  //   mycpu()->proc = target;
-  //   release(&cur->lock);
-  //   int intena = mycpu()->intena;
-  //   swtch(&cur->context, &target->context);
-  //   mycpu()->intena = intena;
-  // }
   else
   {
 

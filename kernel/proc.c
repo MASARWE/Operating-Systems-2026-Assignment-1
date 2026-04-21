@@ -518,17 +518,41 @@ void sched(void)
   swtch(&p->context, &mycpu()->context);
   mycpu()->intena = intena;
 }
+static int
+in_active_coroutine(struct proc *cur)
+{
+  struct proc *p;
 
+  if (cur == 0)
+    return 0;
+
+  for (p = proc; p < &proc[NPROC]; p++)
+  {
+    if (p == cur)
+      continue;
+
+    acquire(&p->lock);
+    int match = (p->state == SLEEPING &&
+                 p->chan == (void *)(uint64)cur->pid);
+    release(&p->lock);
+
+    if (match)
+      return 1;
+  }
+
+  return 0;
+}
 // Give up the CPU for one scheduling round.
 void yield(void)
 {
   struct proc *p = myproc();
+  if (in_active_coroutine(p))
+    return;
   acquire(&p->lock);
   p->state = RUNNABLE;
   sched();
   release(&p->lock);
 }
-
 // A fork child's very first scheduling by scheduler()
 // will swtch to forkret.
 void forkret(void)
@@ -709,6 +733,7 @@ void procdump(void)
 void co_handoff(struct proc *from, struct proc *to)
 {
   struct cpu *c = mycpu();
+  int intena;
 
   if (!holding(&from->lock))
     panic("co_handoff: from lock");
@@ -720,19 +745,12 @@ void co_handoff(struct proc *from, struct proc *to)
     panic("co_handoff: from not sleeping");
   if (to->state != RUNNING)
     panic("co_handoff: to not running");
-
+  intena = c->intena;
   c->proc = to;
+
   release(&from->lock);
-  int intena = mycpu()->intena;
 
-  // printf("co_handoff: cpu=%d from pid=%d name=%s to pid=%d name=%s\n noff=%d\n",
-  //        cpuid(), from->pid, from->name, to->pid, to->name, mycpu()->noff);
-  // push_off();
-  // printf("co_handoff: cpu=%d to pid=%d name=%s noff=%d\n",
-  //       cpuid(), to->pid, to->name, mycpu()->noff);
   swtch(&from->context, &to->context);
-  mycpu()->intena = intena;
-
-  // printf("co_handoff: cpu=%d back to pid=%d name=%s noff=%d\n",
-  //        cpuid(), from->pid, from->name, mycpu()->noff);
+  c->proc = from;
+  c->intena = intena;
 }
